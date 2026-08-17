@@ -1,236 +1,205 @@
-
 import { useEffect, useState } from "react";
 
-import {
-     getIncidents,
-  createIncident, 
-  updateIncident,
-  deleteIncident
-} from "./api/IncidentsApi";
+import { gettasks, createtask, updatetask, deletetask } from "./api/tasksApi";
 
-import IncidentList from "./components/IncidentList/IncidentList";
-import IncidentSidebar from "./components/IncidentSideBar/IncidentSideBar";
-import AddIncidentModal from "./components/IncidentModal/add/AddIncidentModal";
-import EditIncidentModal from "./components/IncidentModal/edit/EditIncidentModal";
+import TaskList from "./components/taskList/taskList";
+ import Tasksidebar from "./components/tasksideBar/Tasksidebar";
+import AddtaskModal from "./components/taskModal/add/AddtaskModal";
+import EdittaskModal from "./components/taskModal/edit/EdittaskModal";
 
 import "./App.css";
 
-
 function App() {
+  // All tasks displayed on the screen
+  const [tasks, settasks] = useState([]);
 
-    // All Incidents displayed on the screen
-    const [incidents , setIncidents ] = useState([]);
+  // Search + filter
+  const [filters, setFilters] = useState({
+    search: "",
+    status: "",
+    priority: "",
+    page: 1,
+    limit: 5,
+  });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 5,
+    total: 0,
+    totalPages: 1,
+  });
 
-    // Search + filter
-    const [filters, setFilters] = useState({
-        severity: "",
-        status: "",
-        from: "",
-        to: "",
-        sort: ""
-    });
+  // Add modal
+  const [showAddModal, setShowAddModal] = useState(false);
 
-    // Add modal
-    const [showAddModal, setShowAddModal] = useState(false);
+  // Edit modal
+  const [showEditModal, setShowEditModal] = useState(false);
 
-    // Edit modal
-    const [showEditModal, setShowEditModal] = useState(false);
+  // task currently being edited
+  const [selectedtask, setSelectedtask] = useState(null);
 
-    // Incident currently being edited
-    const [selectedIncident, setSelectedIncident] = useState(null);
+  // Error message
+  const [error, setError] = useState("");
 
-    // Error message
-    const [error, setError] = useState("");
+  // =========================
+  // GET tasks
+  // =========================
 
+  useEffect(() => {
+    loadtasks();
+  }, [filters]);
 
-    // =========================
-    // GET Incidents 
-    // =========================
+  async function loadtasks() {
+    try {
+      setError("");
 
-    useEffect(() => {
-        loadIncidents ();
-    }, [filters]);
+      const data = await gettasks(
+        filters.search,
+        filters.status,
+        filters.priority,
+        filters.page,
+        filters.limit,
+      );
+ console.log("FILTERS:", filters);
+      settasks(data.tasks);
 
+      setPagination({
+        page: data.page,
+        limit: data.limit,
+        total: data.total,
+        totalPages: data.totalPages,
+      });
+    } catch (error) {
+      console.error(error);
 
-    async function loadIncidents () {
-
-        try {
-
-            setError("");
-
-            const data = await getIncidents(
-                filters.sort,
-                filters.from,
-                filters.to,
-                filters.severity,
-                filters.status
-                
-                
-            );
-
-            setIncidents (data);
-
-        } catch (error) {
-
-            console.error(error);
-
-            setError("Failed to load incidents ");
-        }
+      setError("Failed to load tasks ");
     }
+  }
 
+  // =========================
+  // ADD
+  // =========================
 
-    // =========================
-    // ADD
-    // =========================
+  function openAddModal() {
+    setShowAddModal(true);
+  }
 
-    function openAddModal() {
-        setShowAddModal(true);
+  function closeAddModal() {
+    setShowAddModal(false);
+  }
+
+  async function handleAddtask(newtask) {
+    try {
+      setError("");
+
+      await createtask(newtask);
+
+      setShowAddModal(false);
+
+      // Load the list again with the current search/filter
+      await loadtasks();
+    } catch (error) {
+      console.error(error);
+
+      setError("Failed to add task");
     }
+  }
 
+  // =========================
+  // EDIT
+  // =========================
 
-    function closeAddModal() {
-        setShowAddModal(false);
+  function openEditModal(task) {
+    setSelectedtask(task);
+
+    setShowEditModal(true);
+  }
+
+  function closeEditModal() {
+    setShowEditModal(false);
+
+    setSelectedtask(null);
+  }
+
+  async function handleEdittask(updatedtask) {
+    try {
+      setError("");
+
+      await updatetask(selectedtask.id, updatedtask);
+
+      setShowEditModal(false);
+
+      setSelectedtask(null);
+
+      // Load updated list
+      await loadtasks();
+    } catch (error) {
+      console.error(error);
+
+      setError("Failed to update task");
     }
+  }
 
+  // =========================
+  // DELETE
+  // =========================
 
-    async function handleAddIncident(newIncident) {
+  async function handleDeletetask(id) {
+    try {
+      setError("");
 
-        try {
+      await deletetask(id);
 
-            setError("");
+      // Remove it immediately from the displayed list
+      settasks((currenttasks) => currenttasks.filter((task) => task.id !== id));
+    } catch (error) {
+      console.error(error);
 
-            await createIncident(newIncident);
-
-            setShowAddModal(false);
-
-            // Load the list again with the current search/filter
-            await loadIncidents ();
-
-        } catch (error) {
-
-            console.error(error);
-
-            setError("Failed to add incident");
-        }
+      setError("Failed to delete task");
     }
+  }
 
+  // =========================
+  // RENDER 
+  // =========================
 
-    // =========================
-    // EDIT
-    // =========================
-
-    function openEditModal(incident) {
-
-        setSelectedIncident(incident);
-
-        setShowEditModal(true);
-    }
-
-
-    function closeEditModal() {
-
-        setShowEditModal(false);
-
-        setSelectedIncident(null);
-    }
-
-
-    async function handleEditIncident(updatedIncident) {
-
-        try {
-
-            setError("");
-
-            await updateIncident(
-                selectedIncident.id,
-                updatedIncident
-            );
-
-            setShowEditModal(false);
-
-            setSelectedIncident(null);
-
-            // Load updated list
-            await loadIncidents ();
-
-        } catch (error) {
-
-            console.error(error);
-
-            setError("Failed to update incident");
-        }
-    }
-
-
-    // =========================
-    // DELETE
-    // =========================
-
-    async function handleDeleteIncident(id) {
-
-        try {
-
-            setError("");
-
-            await   deleteIncident(id);
-
-            // Remove it immediately from the displayed list
-            setIncidents ((currentIncidents ) =>
-                currentIncidents .filter(
-                    (incident) => incident.id !== id
-                )
-            );
-
-        } catch (error) {
-
-            console.error(error);
-
-            setError("Failed to delete incident");
-        }
-    }
-
-
-    // =========================
-    // RENDER
-    // =========================
-
-    return (
-        <div className="app">
-         <IncidentSidebar
-        onFilterChange={setFilters}
-    />
-
-    <main className="main-content">
-
-        <IncidentList
-            incidents={incidents}
-            onAdd={openAddModal}
-            onEdit={openEditModal}
-            onDelete={handleDeleteIncident}
-            isError={error}
+  return (
+    <div className="app">
+      <Tasksidebar
+    onFilterChange={(newFilters) => {
+        setFilters((prev) => ({
+            ...prev,
+            ...newFilters,
+            page: 1,
+        }));
+    }}
+/>
+      <main className="main-content">
+        <TaskList
+          tasks={tasks}
+          onAdd={openAddModal}
+          onEdit={openEditModal}
+          onDelete={handleDeletetask}
+          onPage={setFilters}
+          isError={error}
+          pagination={pagination}
         />
+      </main>
 
-    </main>
+      {/* </div>  */}
 
-        {/* </div>  */}
-    
-    {showAddModal && (
-        <AddIncidentModal
-            onClose={closeAddModal}
-            onAdd={handleAddIncident}
+      {showAddModal && (
+        <AddtaskModal onClose={closeAddModal} onAdd={handleAddtask} />
+      )}
+
+      {showEditModal && selectedtask && (
+        <EdittaskModal
+          task={selectedtask}
+          onClose={closeEditModal}
+          onEdit={handleEdittask}
         />
-    )}
-
-    {showEditModal && selectedIncident && (
-        <EditIncidentModal
-            incident={selectedIncident}
-            onClose={closeEditModal}
-            onEdit={handleEditIncident}
-        />
-    )} 
-
+      )}
     </div>
-    );
+  );
 }
 
 export default App;
